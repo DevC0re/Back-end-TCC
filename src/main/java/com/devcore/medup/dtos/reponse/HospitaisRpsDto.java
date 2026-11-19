@@ -18,4 +18,5 @@ public class HospitaisRpsDto {
     private String phone;
     private String cnpj;
     private String email;
+    private String photo;
 }

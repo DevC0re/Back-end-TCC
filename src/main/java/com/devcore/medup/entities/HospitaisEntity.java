@@ -20,22 +20,24 @@ public class HospitaisEntity {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    private String name;
-    private String address;
+        private String name;
+        private String address;
 
-    @JsonIgnore
-    @ToString.Exclude
-    @EqualsAndHashCode.Exclude
-    @OneToOne(mappedBy = "hospital", cascade = CascadeType.ALL, orphanRemoval = true)
-    private EnderecoEntity endereco;
-    private String phone;
+        @JsonIgnore
+        @ToString.Exclude
+        @EqualsAndHashCode.Exclude
+        @OneToOne(mappedBy = "hospital", cascade = CascadeType.ALL, orphanRemoval = true)
+        private EnderecoEntity endereco;
+        private String phone;
 
-    @CNPJ
-    private String cnpj;
+        @CNPJ
+        private String cnpj;
 
-    @Email
-    private String email;
+        @Email
+        private String email;
 
-    @ManyToMany(mappedBy = "hospitais")
-    private Set<ConvenioEntity> convenios = new HashSet<>();
+        @ManyToMany(mappedBy = "hospitais")
+        private Set<ConvenioEntity> convenios = new HashSet<>();
+
+        private String photo;
 }

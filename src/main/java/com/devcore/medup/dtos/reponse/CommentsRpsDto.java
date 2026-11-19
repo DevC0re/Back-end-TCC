@@ -20,4 +20,7 @@ public class CommentsRpsDto {
     private StatusEnum status;
     private AssessmentEnum assessment;
     private LocalDate date;
+    private UUID usersId;
+    private UUID hospitalsID;
+
 }

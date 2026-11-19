@@ -3,6 +3,7 @@ package com.devcore.medup.dtos.request;
 import com.devcore.medup.enums.AssessmentEnum;
 import com.devcore.medup.enums.StatusEnum;
 import java.time.LocalDate;
+import java.util.UUID;
 
 import lombok.NoArgsConstructor;
 import lombok.AllArgsConstructor;
@@ -22,4 +23,8 @@ public class CommentsRqsDto {
     private AssessmentEnum assessment;
     
     private LocalDate date;
+
+    private UUID hospitaisId;
+
+    private UUID usersId;
 }

@@ -29,6 +29,7 @@ public class HospitaisService {
         hospitais.setPhone(request.getPhone());
         hospitais.setCnpj(request.getCnpj());
         hospitais.setEmail(request.getEmail());
+        hospitais.setPhoto(request.getPhoto());
 
         repository.save(hospitais);
         if (request.getEndereco() != null) {
@@ -67,6 +68,7 @@ public class HospitaisService {
         response.setPhone(hospitais.getPhone());
         response.setCnpj(hospitais.getCnpj());
         response.setEmail(hospitais.getEmail());
+        response.setPhoto(hospitais.getPhoto());
         return response;
     }
 }
