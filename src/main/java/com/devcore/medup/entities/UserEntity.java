@@ -26,10 +26,14 @@ public class UserEntity {
     @Column(unique = true)
     private String cpf;
     @JsonIgnore
+    @Column(nullable = true)
     private String password;
     @Enumerated(EnumType.STRING)
     private Roles roles;
     private String photo;
+    @Column(unique = true)
+    private String googleId;
+
 
     // Clientes já cadastrados permanecem ativos; novos cadastros são explicitamente inativos.
     // Ver README-INTEGRACAO.md para migração dos registros existentes.

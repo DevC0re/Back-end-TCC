@@ -11,6 +11,7 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Optional;
 import java.util.UUID;
 
 @Service
@@ -76,4 +77,43 @@ public class UserService {
         emailVerificationService.removerTokensDoUsuario(id);
         userRepository.delete(usuario);
     }
+
+    public UserEntity buscarOuCriarUsuarioGoogle(
+            String googleId,
+            String email,
+            String name,
+            String photo
+    ) {
+        //  Verifica se já existe usuário vinculado ao Google
+        Optional<UserEntity> usuarioGoogle =
+                userRepository.findByGoogleId(googleId);
+
+        if (usuarioGoogle.isPresent()) {
+            return usuarioGoogle.get();
+        }
+
+        //  Verifica se já existe usuário com esse e-mail
+        Optional<UserEntity> usuarioEmail =
+                userRepository.findByEmailIgnoreCase(email);
+
+        if (usuarioEmail.isPresent()) {
+            throw new RuntimeException(
+                    "Já existe uma conta com esse e-mail. Faça login normalmente."
+            );
+        }
+
+        //  Cria um novo usuário Google
+        UserEntity novoUsuarioGoogle = new UserEntity();
+
+        novoUsuarioGoogle.setGoogleId(googleId);
+        novoUsuarioGoogle.setEmail(email.toLowerCase());
+        novoUsuarioGoogle.setName(name);
+        novoUsuarioGoogle.setPhoto(photo);
+        novoUsuarioGoogle.setRoles(Roles.USER);
+        novoUsuarioGoogle.setActive(true);
+
+        //  Salva o novo usuário no banco
+        return userRepository.save(novoUsuarioGoogle);
+    }
+
 }

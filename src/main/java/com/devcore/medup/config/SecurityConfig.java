@@ -42,8 +42,10 @@ public class SecurityConfig {
                                 HttpMethod.POST,
                                 "/usuario",
                                 "/login",
+                                "/login/google",
                                 "/api/auth/confirmar",
                                 "/api/auth/reenviar"
+
                         ).permitAll()
 
                         .requestMatchers(
