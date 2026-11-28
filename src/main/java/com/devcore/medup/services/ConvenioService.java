@@ -68,6 +68,8 @@ public class ConvenioService {
 
     private ConvenioResponseDTO convertByResponseDto(ConvenioEntity convenio) {
         ConvenioResponseDTO response = new ConvenioResponseDTO();
+        response.setId(convenio.getId());
+        response.setHospitalIds(convenio.getHospitais().stream().map(h -> h.getId()).toList());
         response.setName(convenio.getName());
         response.setHospitaisAceitos(convenio.getHospitaisAceitos());
         response.setCnpj(convenio.getCnpj());

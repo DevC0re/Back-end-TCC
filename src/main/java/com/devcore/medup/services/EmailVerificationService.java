@@ -16,60 +16,94 @@ import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.time.LocalDateTime;
 import java.util.HexFormat;
+import java.util.Locale;
+import java.util.UUID;
 
 @Service
 public class EmailVerificationService {
-    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
+    private static final SecureRandom RANDOM = new SecureRandom();
+    private static final int MAX_TENTATIVAS = 5;
 
     private final TokenVerificacaoRepository tokenRepository;
     private final UserRepository userRepository;
+    private final EmailService emailService;
 
-    public EmailVerificationService(TokenVerificacaoRepository tokenRepository, UserRepository userRepository) {
+    public EmailVerificationService(TokenVerificacaoRepository tokenRepository,
+                                    UserRepository userRepository, EmailService emailService) {
         this.tokenRepository = tokenRepository;
         this.userRepository = userRepository;
+        this.emailService = emailService;
     }
 
-    /**
-     * Confere o código de seis dígitos. O token salvo no banco é um hash SHA-256.
-     */
-    @Transactional
+    // noRollbackFor é necessário para persistir o número de tentativas incorretas.
+    @Transactional(noRollbackFor = ResponseStatusException.class)
     public void confirmar(ConfirmarEmailDTO dto) {
-        TokenVerificacao registro = tokenRepository.findByUsuario_Email(dto.getEmail().trim())
+        String email = dto.getEmail().trim().toLowerCase(Locale.ROOT);
+        TokenVerificacao registro = tokenRepository.findByUsuario_EmailIgnoreCase(email)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.BAD_REQUEST, "Código inválido ou expirado."));
 
-        if (registro.getDataExpiracao().isBefore(LocalDateTime.now())) {
+        if (!registro.getDataExpiracao().isAfter(LocalDateTime.now())) {
             tokenRepository.delete(registro);
-            throw new ResponseStatusException(HttpStatus.GONE, "Código expirado. Solicite um novo código.");
+            throw new ResponseStatusException(HttpStatus.GONE,
+                    "Código expirado. Solicite um novo código.");
+        }
+
+        if (registro.getTentativasInvalidas() >= MAX_TENTATIVAS) {
+            throw new ResponseStatusException(HttpStatus.TOO_MANY_REQUESTS,
+                    "Muitas tentativas. Solicite um novo código.");
         }
 
         String hashInformado = hashCodigo(dto.getCodigo());
         if (!MessageDigest.isEqual(
                 hashInformado.getBytes(StandardCharsets.UTF_8),
                 registro.getToken().getBytes(StandardCharsets.UTF_8))) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Código inválido ou expirado.");
+            registro.incrementarTentativasInvalidas();
+            // Entidade gerenciada; as tentativas serão persistidas no commit.
+            throw new ResponseStatusException(
+                    registro.getTentativasInvalidas() >= MAX_TENTATIVAS
+                            ? HttpStatus.TOO_MANY_REQUESTS : HttpStatus.BAD_REQUEST,
+                    "Código inválido. Confira o código ou solicite outro.");
         }
 
         UserEntity usuario = registro.getUsuario();
         usuario.setActive(true);
         userRepository.save(usuario);
-        tokenRepository.deleteByUsuario_Id(usuario.getId());
+        tokenRepository.delete(registro);
     }
 
-    /**
-     * Gera um código aleatório seguro. Chamado durante o cadastro.
-     * Remove tokens anteriores, grava somente o hash e envia o código original por e-mail.
-     */
     @Transactional
-    public void gerarEEnviarCodigo(UserEntity usuario, EmailService emailService) {
+    public void gerarEEnviarCodigo(UserEntity usuario) {
         tokenRepository.deleteByUsuario_Id(usuario.getId());
+        tokenRepository.flush();
 
-        String codigo = String.format("%06d", SECURE_RANDOM.nextInt(1_000_000));
+        String codigo = String.format(Locale.ROOT, "%06d", RANDOM.nextInt(1_000_000));
         TokenVerificacao registro = new TokenVerificacao(
-                hashCodigo(codigo), LocalDateTime.now().plusMinutes(10), usuario);
-        tokenRepository.save(registro);
-
+                hashCodigo(codigo), LocalDateTime.now(), usuario);
+        tokenRepository.saveAndFlush(registro);
         emailService.enviarCodigoConfirmacao(usuario.getEmail(), codigo);
+    }
+
+    @Transactional
+    public void reenviar(String emailInformado) {
+        String email = emailInformado.trim().toLowerCase(Locale.ROOT);
+        UserEntity usuario = userRepository.findByEmailIgnoreCase(email).orElse(null);
+        if (usuario == null || usuario.isActive()) {
+            // Mesma resposta HTTP mesmo se o e-mail não estiver cadastrado.
+            return;
+        }
+
+        TokenVerificacao existente = tokenRepository.findByUsuario_EmailIgnoreCase(email)
+                .orElse(null);
+        if (existente != null && existente.getDataCriacao().isAfter(LocalDateTime.now().minusSeconds(60))) {
+            return; // Limita reenvios consecutivos a um por minuto.
+        }
+        gerarEEnviarCodigo(usuario);
+    }
+
+    @Transactional
+    public void removerTokensDoUsuario(UUID id) {
+        tokenRepository.deleteByUsuario_Id(id);
     }
 
     private String hashCodigo(String codigo) {

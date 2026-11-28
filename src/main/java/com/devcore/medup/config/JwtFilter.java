@@ -21,10 +21,11 @@ public class JwtFilter extends OncePerRequestFilter{
 
     private final JwtService jwtService;
     private final UserDetailsService userDetailsService;
+    private final com.devcore.medup.repositories.UserRepository users;
 
-    public JwtFilter(JwtService jwtService, UserDetailsService userDetailsService) {
+    public JwtFilter(JwtService jwtService, UserDetailsService userDetailsService,com.devcore.medup.repositories.UserRepository users) {
         this.jwtService = jwtService;
-        this.userDetailsService = userDetailsService;
+        this.userDetailsService = userDetailsService; this.users=users;
     }
 
     @Override
@@ -36,12 +37,20 @@ public class JwtFilter extends OncePerRequestFilter{
         String header = request.getHeader("Authorization");
         if (header != null && header.startsWith("Bearer ")){
             String token = header.substring(7);
-            String email = jwtService.pegarEmail(token);
-            UserDetails user = userDetailsService.loadUserByUsername(email);
-            var auth = new UsernamePasswordAuthenticationToken(
-                    user, null, user.getAuthorities()
-            );
-            SecurityContextHolder.getContext().setAuthentication(auth);
+            try {
+                String email = jwtService.pegarEmail(token);
+                UserDetails user = userDetailsService.loadUserByUsername(email);
+                var account=users.findByEmailIgnoreCase(email).orElseThrow(()->new org.springframework.security.core.userdetails.UsernameNotFoundException("Conta não encontrada"));
+                if (!user.isEnabled() || !jwtService.validSession(token,account)) {SecurityContextHolder.clearContext(); response.sendError(401); return;}
+                if (user.isEnabled()) {
+                    var auth = new UsernamePasswordAuthenticationToken(user, null, user.getAuthorities());
+                    SecurityContextHolder.getContext().setAuthentication(auth);
+                }
+            } catch (io.jsonwebtoken.JwtException | IllegalArgumentException | org.springframework.security.core.userdetails.UsernameNotFoundException ex) {
+                SecurityContextHolder.clearContext();
+                response.sendError(401);
+                return;
+            }
         }
         filterChain.doFilter(request, response);
     }

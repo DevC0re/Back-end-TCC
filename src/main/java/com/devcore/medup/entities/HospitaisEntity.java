@@ -1,6 +1,9 @@
 package com.devcore.medup.entities;
 
 import jakarta.persistence.*;
+import com.fasterxml.jackson.annotation.JsonIgnore;
+import lombok.EqualsAndHashCode;
+import lombok.ToString;
 import jakarta.validation.constraints.Email;
 import lombok.Data;
 import org.hibernate.validator.constraints.br.CNPJ;
@@ -17,16 +20,27 @@ public class HospitaisEntity {
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID id;
 
-    private String name;
-    private String address;
-    private String phone;
+        private String name;
+        private String address;
 
-    @CNPJ
-    private String cnpj;
+        @JsonIgnore
+        @ToString.Exclude
+        @EqualsAndHashCode.Exclude
+        @OneToOne(mappedBy = "hospital", cascade = CascadeType.ALL, orphanRemoval = true)
+        private EnderecoEntity endereco;
+        private String phone;
 
-    @Email
-    private String email;
+        @CNPJ
+        private String cnpj;
 
-    @ManyToMany(mappedBy = "hospitais")
-    private Set<ConvenioEntity> convenios = new HashSet<>();
+        @Email
+        private String email;
+
+        @ManyToMany(mappedBy = "hospitais")
+        @com.fasterxml.jackson.annotation.JsonIgnore
+        @lombok.ToString.Exclude
+        @lombok.EqualsAndHashCode.Exclude
+        private Set<ConvenioEntity> convenios = new HashSet<>();
+
+        private String photo;
 }

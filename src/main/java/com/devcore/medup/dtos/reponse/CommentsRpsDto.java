@@ -20,4 +20,13 @@ public class CommentsRpsDto {
     private StatusEnum status;
     private AssessmentEnum assessment;
     private LocalDate date;
+    private UUID usersId;
+    private UUID hospitalsID;
+    private String author;
+    private Integer atendimento;
+    private Integer estrutura;
+    private Integer limpeza;
+    private Integer organizacao;
+    private java.util.List<CommentPhotoResponseDTO> photos;
+
 }

@@ -1,19 +1,11 @@
 package com.devcore.medup.entities;
 
-import jakarta.persistence.Entity;
-import jakarta.persistence.EnumType;
-import jakarta.persistence.Enumerated;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
 import lombok.Getter;
 import lombok.Setter;
-
 import java.util.UUID;
 
 import java.time.LocalDate;
-
 import com.devcore.medup.enums.AssessmentEnum;
 import com.devcore.medup.enums.StatusEnum;
 
@@ -21,25 +13,33 @@ import com.devcore.medup.enums.StatusEnum;
 @Getter
 @Setter
 @Table(name = "comments")
-public class Comments {
+public class Comments{
 
     @Id
     @GeneratedValue(strategy = GenerationType.UUID)
     private UUID commentsId;
 
+    @Column(length = 1000)
     private String comments;
+
+    private Integer atendimento;
+    private Integer estrutura;
+    private Integer limpeza;
+    private Integer organizacao;
 
     @Enumerated(EnumType.STRING)
     private StatusEnum status;
-
+   
     @Enumerated(EnumType.STRING)
     private AssessmentEnum assessment;
-
+   
     private LocalDate date;
 
-    //@manyToOne
-    //private Users usersId;
+    @ManyToOne
+    private UserEntity usersId;
 
-    //@manyToOne
-    //private Hospitals hospitalsId;
+    @ManyToOne
+    private HospitaisEntity hospitalsId;
+    @OneToMany(mappedBy="comment",cascade=CascadeType.ALL,orphanRemoval=true)
+    private java.util.List<CommentPhotoEntity> photos = new java.util.ArrayList<>();
 }

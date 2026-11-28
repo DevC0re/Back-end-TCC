@@ -1,6 +1,7 @@
 package com.devcore.medup.controllers;
 
 import com.devcore.medup.dtos.request.ConfirmarEmailDTO;
+import com.devcore.medup.dtos.request.ReenviarCodigoDTO;
 import com.devcore.medup.services.EmailVerificationService;
 import jakarta.validation.Valid;
 import org.springframework.http.ResponseEntity;
@@ -15,10 +16,15 @@ public class EmailVerificationController {
         this.verificationService = verificationService;
     }
 
-    /** Recebe e compara o código de seis dígitos enviado por e-mail. */
     @PostMapping("/confirmar")
     public ResponseEntity<String> confirmar(@Valid @RequestBody ConfirmarEmailDTO dto) {
         verificationService.confirmar(dto);
         return ResponseEntity.ok("E-mail confirmado. Sua conta está ativa; você já pode entrar.");
+    }
+
+    @PostMapping("/reenviar")
+    public ResponseEntity<String> reenviar(@Valid @RequestBody ReenviarCodigoDTO dto) {
+        verificationService.reenviar(dto.getEmail());
+        return ResponseEntity.ok("Se o e-mail estiver pendente de confirmação, um novo código será enviado quando permitido.");
     }
 }

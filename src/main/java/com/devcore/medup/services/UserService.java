@@ -10,26 +10,31 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
+import java.util.UUID;
+
 @Service
 public class UserService {
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
-    private final EmailService emailService;
     private final EmailVerificationService emailVerificationService;
+    private final ImageStorageService images;
+    private final com.devcore.medup.repositories.PasswordResetTokenRepository resets;
 
     public UserService(UserRepository userRepository, PasswordEncoder passwordEncoder,
-                       EmailService emailService, EmailVerificationService emailVerificationService) {
+                       EmailVerificationService emailVerificationService, ImageStorageService images, com.devcore.medup.repositories.PasswordResetTokenRepository resets) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
-        this.emailService = emailService;
         this.emailVerificationService = emailVerificationService;
+        this.images = images; this.resets = resets;
     }
 
     @Transactional
     public String createUser(UserRequestDTO dto) {
-        String email = dto.getEmail().trim().toLowerCase();
+        String email = dto.getEmail().trim().toLowerCase(java.util.Locale.ROOT);
 
-        if (userRepository.findByEmail(email).isPresent()) {
+        if (userRepository.findByEmailIgnoreCase(email).isPresent()) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "Já existe usuário com este e-mail.");
         }
 
@@ -42,7 +47,47 @@ public class UserService {
         user.setActive(false);
         user = userRepository.save(user);
 
-        emailVerificationService.gerarEEnviarCodigo(user, emailService);
-        return "Usuário cadastrado. Confira seu e-mail e informe o código de 6 dígitos para ativar a conta.";
+        // O envio é síncrono: se o SMTP falhar, a transação de cadastro será revertida.
+        emailVerificationService.gerarEEnviarCodigo(user);
+        return "Usuário cadastrado. Verifique seu e-mail para ativar a conta.";
+    }
+
+    public List<UserEntity> listarTodosUsuarios() {
+        return userRepository.findAll();
+    }
+
+    public UserEntity buscarPorId(UUID id) {
+        return userRepository.findById(id)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado"));
+    }
+
+    public UserEntity buscarPorEmail(String email) {
+        return userRepository.findByEmailIgnoreCase(email.trim())
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuário não encontrado"));
+    }
+
+    public void atualizarUsuario(UUID id, UserRequestDTO dto) {
+        UserEntity user = buscarPorId(id);
+        user.setName(dto.getName());
+        // O PUT legado não redefine senha sem reautenticação.
+        if (!passwordEncoder.matches(dto.getPassword(), user.getPassword())) throw new ResponseStatusException(HttpStatus.FORBIDDEN,"Use a recuperação de senha para redefinir sua senha.");
+        userRepository.save(user);
+    }
+
+    public com.devcore.medup.dtos.reponse.UserResponseDTO profile(UserEntity user) {
+        return new com.devcore.medup.dtos.reponse.UserResponseDTO(user.getId(),user.getName(),user.getEmail(),user.getCpf(),user.getRoles(),images.url(user.getPhoto()));
+    }
+    @Transactional
+    public com.devcore.medup.dtos.reponse.UserResponseDTO updateName(String email,String name) {
+        var user = buscarPorEmail(email); user.setName(name.trim()); return profile(userRepository.save(user));
+    }
+    @Transactional
+    public void deletarUsuario(UUID id) {
+        UserEntity usuario = buscarPorId(id);
+        // Remover tokens antes do usuário evita falhas por restrição de chave estrangeira.
+        emailVerificationService.removerTokensDoUsuario(id);
+        resets.deleteById(id);
+        userRepository.delete(usuario);
+        images.deleteAfterCommit(usuario.getPhoto());
     }
 }
