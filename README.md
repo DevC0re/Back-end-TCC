@@ -580,6 +580,10 @@ Não há um `@RestControllerAdvice` global; valem os comportamentos padrão do S
 
 ## 👥 Equipe
 
+- **Wallas Martins Araujo.**
+- **Gabriel Luciano Fernandes De Melo.**
+- **Silas Prata Perreira.**
+
 **DevCore — Projeto MedUp (TCC)**
 
 Repositório: [DevC0re/Back-end-TCC](https://github.com/DevC0re/Back-end-TCC)
