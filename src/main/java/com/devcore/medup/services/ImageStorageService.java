@@ -3,6 +3,8 @@ package com.devcore.medup.services;
 import com.azure.storage.blob.*;
 import com.azure.storage.blob.models.BlobHttpHeaders;
 import com.azure.storage.blob.sas.*;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -12,15 +14,57 @@ import org.springframework.transaction.support.*;
 import javax.imageio.ImageIO;
 import java.io.*;
 import java.time.OffsetDateTime;
+import java.util.Arrays;
 import java.util.UUID;
 
 @Service
 public class ImageStorageService {
+    private static final Logger LOG = LoggerFactory.getLogger(ImageStorageService.class);
+
     @Value("${medup.storage.connection-string}") private String connection;
     @Value("${medup.storage.container}") private String container;
+
     private BlobContainerClient client() {
-        if (connection == null || connection.isBlank()) throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE,"Armazenamento não configurado.");
-        return new BlobContainerClientBuilder().connectionString(connection).containerName(container).buildClient();
+        String normalized = connection == null ? "" : connection.strip();
+        int length = normalized.length();
+        if (length >= 2) {
+            char first = normalized.charAt(0);
+            if ((first == '"' || first == '\'') && normalized.charAt(length - 1) == first) {
+                normalized = normalized.substring(1, length - 1).strip();
+            }
+        }
+        if (normalized.isBlank()) {
+            LOG.warn("Azure Blob: connectionConfigured=false");
+            throw new ResponseStatusException(HttpStatus.SERVICE_UNAVAILABLE, "Armazenamento não configurado.");
+        }
+
+        String[] settings = normalized.split(";");
+        boolean developmentStorage = Arrays.stream(settings)
+                .map(String::strip)
+                .anyMatch("UseDevelopmentStorage=true"::equalsIgnoreCase);
+        boolean hasAccountName = hasSetting(settings, "AccountName");
+        boolean hasAccountKey = hasSetting(settings, "AccountKey");
+        try {
+            if (!developmentStorage && (!hasAccountName || !hasAccountKey)) {
+                throw new IllegalArgumentException("Credencial Shared Key ausente.");
+            }
+            return new BlobContainerClientBuilder()
+                    .connectionString(normalized)
+                    .containerName(container)
+                    .buildClient();
+        } catch (IllegalArgumentException ex) {
+            LOG.warn("Azure Blob: connectionConfigured=true, hasAccountName={}, hasAccountKey={}, "
+                            + "containerConfigured={}, exceptionType={}",
+                    hasAccountName, hasAccountKey, container != null && !container.isBlank(),
+                    ex.getClass().getSimpleName());
+            throw new IllegalArgumentException("Configuração de armazenamento inválida.");
+        }
+    }
+
+    private static boolean hasSetting(String[] settings, String name) {
+        String prefix = name + "=";
+        return Arrays.stream(settings).map(String::strip)
+                .anyMatch(setting -> setting.startsWith(prefix) && !setting.substring(prefix.length()).isBlank());
     }
     public String upload(MultipartFile file, String prefix) {
         if (file.isEmpty() || file.getSize() > 5 * 1024 * 1024) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Imagem deve ter até 5 MB.");
@@ -63,6 +107,6 @@ public class ImageStorageService {
     private void safeDelete(String key) {
         if (!(key.startsWith("profiles/") || key.startsWith("reviews/"))) return;
         try { client().getBlobClient(key).deleteIfExists(); }
-        catch (RuntimeException ex) { org.slf4j.LoggerFactory.getLogger(getClass()).warn("Falha na limpeza de blob; revisar armazenamento."); }
+        catch (RuntimeException ex) { LOG.warn("Falha na limpeza de blob; revisar armazenamento."); }
     }
 }
